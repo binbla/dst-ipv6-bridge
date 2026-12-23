@@ -1,0 +1,73 @@
+name: DST IPv6 Bridge release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-amd64
+            command: ./build.sh native
+          - runner: ubuntu-24.04-arm
+            platform: linux-arm64
+            command: ./build.sh native
+          - runner: ubuntu-24.04
+            platform: windows-amd64
+            command: ./build.sh windows-amd64
+          - runner: macos-15-intel
+            platform: macos-amd64
+            command: ./build.sh native
+          - runner: macos-15
+            platform: macos-arm64
+            command: ./build.sh native
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Windows cross compiler
+        if: matrix.platform == 'windows-amd64'
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
+      - name: Build
+        run: ${{ matrix.command }}
+      - name: Verify native Linux UDP and TCP forwarding
+        if: matrix.platform == 'linux-amd64'
+        run: python3 tests/integration.py
+      - name: Measure native Linux forwarding performance
+        if: matrix.platform == 'linux-amd64'
+        run: python3 tests/benchmark.py --duration 1 --json dist/performance.json
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'linux-amd64'
+        with:
+          name: performance-linux-amd64
+          path: dist/performance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dst-ipv6-bridge-${{ matrix.platform }}
+          path: dist/dst-ipv6-bridge-${{ matrix.platform }}.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloads
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir release-assets
+          cp downloads/dst-ipv6-bridge-*/*.zip release-assets/
+          cd release-assets
+          sha256sum *.zip > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" ./*.zip ./SHA256SUMS --generate-notes

@@ -1,104 +1,153 @@
-# 这是什么？
+# DST IPv6 Bridge
 
-Fork From : [TinyPortMapper](https://github.com/wangyu-/tinyPortMapper)
+> 饥荒联机版 IPv6 直连桥接工具，双端口 UDP/TCP 转发，支持 UDP over TCP 隧道。
 
-饥荒连接版到现在还不官方支持IPv6直连，但我们有一些特殊的方式去完成这件事情，相当于nat64啦。
+项目提供服务端和客户端两个小程序，同时转发游戏常用的 `10999`、`10998` 端口；玩家进入游戏时仍使用 `c_connect("127.0.0.1")`。
 
-关键词: 饥荒联机版、IPv6、直连
+## 先看这里：玩家和服主怎么用
 
-工作原理：服务器上面的饥荒联机版只能监听IPv4地址，也就是说，当服务器启动完成后，客户端只能通过IPv4的方式去连接服务器。
+### 1. 下载适合自己电脑的包
 
-但是，我们可以做一层小小的转发，我们把送到服务器IPv6地址上10999端口的流量送到IPv4的10999去，IPv6地址上10998端口的流量送到IPv4的10998去，不就可以了。
+在本仓库的 **Releases** 页面下载对应压缩包，解压后不要只单独移动程序；配置文件与程序放在同一目录最方便。
 
-当然，只有服务器做这一层转发是不行的，因为客户端的流量也只能往IPv4上发啊，所以客户端也需要做一层转发，将IPv4的流量送到IPv6上去。
+| 系统 | 常见设备 | 压缩包名称 |
+| --- | --- | --- |
+| Windows x64 | 大多数 Intel / AMD Windows 电脑 | `dst-ipv6-bridge-windows-amd64.zip` |
+| Linux x64 | Intel / AMD 服务器、电脑 | `dst-ipv6-bridge-linux-amd64.zip` |
+| Linux ARM64 | ARM64 服务器、开发板 | `dst-ipv6-bridge-linux-arm64.zip` |
+| macOS Intel | Intel Mac | `dst-ipv6-bridge-macos-amd64.zip` |
+| macOS Apple Silicon | M 系列 Mac | `dst-ipv6-bridge-macos-arm64.zip` |
 
-![图片](https://github.com/user-attachments/assets/69f54a96-c28d-46ed-817c-24424d7411a5)
+每个包都有 `dst-server` 和 `dst-client` 两个程序；Windows 程序以 `.exe` 结尾。
 
-# 需要怎么做？
+### 2. 服主启动服务端
 
-## 服务端
+先启动饥荒联机版服务器，然后运行 `dst-server`。它默认接收 IPv6 上的 `10999`、`10998` 端口，并把流量转给服务器本机 `127.0.0.1` 的相同端口。窗口保持打开，就是映射正在运行。程序会尝试显示检测到的公网 IPv6；检测失败不会阻止映射启动。
 
-搭建好服务器，确认有IPv6公网，确认防火墙允许饥荒联机版默认端口10999和10998通行。
+### 3. 玩家启动客户端并进入游戏
 
-然后使用tinyportmapper去做一个端口映射,这个应该难不倒各位腐竹。
+运行 `dst-client`。默认目标域名是 **`6.kore.host`**。如果服主给你的域名不同，请先打开同目录的 `dst-client.conf`，把 `host=6.kore.host` 改成服主的域名或 IPv6 地址，再启动程序。一个客户端程序会同时处理两个游戏端口。
 
-## 客户端
+进入游戏后按 `~` 打开控制台，输入：
 
-但是，服务器自然有懂Linux的玩家去操心，但你要让**好不容易拉过来的朋友**通过一系列对他来说超级复杂的操作才能跟你联机一起玩。他可能就*下次一定*了。
-
-所以，我在wangyu-的开源代码上修改了一下下main函数，添加了两个小巧函数，你的好朋友只需要双击一下就能完成客户端的端口映射，不用学不用教，主打一个点击就送
-
-**代码里面的硬编码域名是我自己的域名，你作为一个腐竹，你需要下载我这里的源码，改main.cpp里面的默认值，然后使用命令`make mingw_cross`（可以使用WSL的Ubuntu要安装mingw-w64）重新编译一下就行。**
-
-如果重新编译一下对你来说也有点困难，那么你可以让你的朋友再麻烦那么一丢丢，下载这个软件，在软件所在的目录按住shift+鼠标右键，选择“在此处打开PowerShell”或者"Open in Terminal"就能在当前文件夹打开终端，然后输入`./dstPortMapperClient.exe [domain]`，将domain换成你自己的域名就可以啦。
-
-**然后，你的好哥们就可以打开游戏，进入大厅按键盘上的`~`键，输入连接命令`c_connect("127.0.0.1")`回车就可以进房间。**
-
-# 东西在哪儿？
-
-右边下载Releases：dstPortMapperClient.zip,解压就得到了exe文件。
-或者点[下载连接](https://github.com/binbla/PortMapperForDST/releases/download/publish/tinymapper.zip)
-
-# 计划
-
-目前只做了傻瓜式客户端。服务端倒是也可以写，但是一个合格的腐竹并不需要这么照顾。
-
-对于腐竹，我也可以分享下小玩意儿，这是很久之前写的,这个程序通过fork的方式去启动/usr/local/bin/tinymapper_amd64
-```c
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
-#include <string.h>
-#define MAX_IP_LEN 100
-int main(int argv, char* args[]) {
-  pid_t sub_process_id = 0;
-  FILE* fp = NULL;
-  char ip[MAX_IP_LEN] = {0};
-  char *getIPcmd = "ip a | grep inet6 | grep global | grep -v fd00 | awk '{print $2}' | sed 's#/128##'";
-  char remote_ip_port1[120] = {0},remote_ip_port2[120] = {0};
-  char* exe_bin = "/usr/local/bin/tinymapper_amd64";
-  
-  fp = popen(getIPcmd,"r");
-  if (fgets(ip, sizeof(ip), fp) == NULL) {
-    printf("Wrong with command.\n");
-  } else {
-    ip[strcspn(ip, "\n")] = '\0';
-    printf("获取到的IPv6地址为：%s\n", ip);
-  }
-  sprintf(remote_ip_port1,"[%s]:10999",ip);
-  sprintf(remote_ip_port2,"[%s]:10998",ip);
-  sub_process_id = fork();
-  if (sub_process_id < 0) {
-    // 错误
-    printf("Fork Failed!\n");
-  } else if (sub_process_id == 0) {
-    // 父进程
-    char * args[] = {exe_bin,"-l","127.0.0.1:10999","-r",remote_ip_port1,"-u", NULL};
-    printf("父进程:cmd1\n");
-    execv(exe_bin,args);
-  } else {
-    // 子进程
-    sleep(1);
-    char * args[] = {exe_bin,"-l","127.0.0.1:10998","-r",remote_ip_port2,"-u", NULL};
-    printf("子进程:cmd2\n");
-    execv(exe_bin,args);
-  }
-  return 0;
-}
-```
-然后再写个systemd unit去启用就可以了
-```
-#/etc/systemd/system/dstnat64.service
-[Unit]
-Description=dst nat64
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=simple
-ExecStart=/home/bla/crontab/dstnat64
-
-[Install]
-WantedBy=default.target
+```lua
+c_connect("127.0.0.1")
 ```
 
+Windows 可双击 `.exe`；macOS 可双击 `start-client.command` / `start-server.command`；Linux 可在终端运行同目录的 `start-client.sh` / `start-server.sh`。macOS 首次运行未签名程序时可能需要在系统界面确认。关闭程序窗口即可停止映射。
+
+### 如果 UDP 联机质量差
+
+服主把 `dst-server.conf` 中的 `udp_tunnel_port=0` 改成 `udp_tunnel_port=11000`，重启服务端。需要隧道的玩家把 `dst-client.conf` 中的 `udp_transport=direct` 改成 `udp_transport=tcp`，确认 `udp_tunnel_port=11000`，再重启客户端。**游戏内连接命令不变。** 没有切换的玩家仍可使用普通 UDP 直连。
+
+隧道使用服务端的 IPv6 **TCP 11000** 端口接收封装后的数据，再转发到本地游戏的 **UDP 10999/10998** 端口。这个 TCP 11000 是隧道入口，与游戏端口自身的 TCP 转发互不冲突。
+
+## 常见问题
+
+| 现象 | 先检查什么 |
+| --- | --- |
+| 提示端口已被占用 | 是否重复启动了客户端或服务端；同一台电脑上的其他程序是否占用对应端口。 |
+| 客户端无法解析目标 | `host` 是否写对，域名是否有 AAAA 记录；也可以直接填写 IPv6 地址。 |
+| 隧道模式一直重连 | 服务端是否已启用 `udp_tunnel_port`，双方端口号是否一致，服主提供的 IPv6 地址或域名是否正确。 |
+| 服务端没显示公网 IPv6 | 地址检测是辅助提示；映射仍会启动，请检查本机是否确实有可用的 IPv6 地址。 |
+| 隧道断线后游戏掉线 | 隧道会自动重连，但游戏服务器看到的 UDP 来源端口可能改变；必要时重新执行游戏内连接命令。 |
+
+## 技术说明
+
+### 转发路径
+
+普通模式：
+
+```text
+游戏 → 127.0.0.1:10999/10998 → dst-client → IPv6 UDP/TCP → dst-server
+     → 127.0.0.1:10999/10998 → 游戏服务器
+```
+
+UDP over TCP 模式只改变游戏 **UDP** 穿过公网的方式：
+
+```text
+游戏 UDP → dst-client → IPv6 TCP 隧道端口 → dst-server → 本地游戏 UDP
+```
+
+`--protocol udp|tcp|both` 控制游戏侧转发哪种协议，默认 `both`。`--udp-transport direct|tcp` 只控制客户端的游戏 UDP 走直连还是隧道，默认 `direct`。服务端启用隧道后仍保留普通 UDP 入口。每个本地 UDP 来源会话建立独立的 TCP 连接；隧道使用版本握手和长度前缀还原数据包边界，仅允许配置中的两个游戏端口，限制连接数、帧大小及待发队列。
+
+客户端启动时解析目标域名的 AAAA 记录；新 UDP 会话和新 TCP 连接会按 `refresh_seconds` 重新解析。服务端的公网 IPv6 检测先尝试 UDP DNS，失败时尝试 TCP DNS，检测过程不阻塞端口监听。
+
+**限制：** TCP 在丢包时必须重传，可能造成游戏数据等待；隧道断线重连也不能保证游戏会话无感恢复。当前隧道没有加密或身份验证，不应当作通用代理。选择模式时，以实际家宽下的游戏体验为准。
+
+### 配置文件与命令行
+
+程序默认读取**可执行文件同目录**的 `dst-client.conf` 或 `dst-server.conf`；`#` 开头的行是注释。没有配置文件也能按内置默认值运行。优先级是：**命令行 > 配置文件 > 内置默认值**。
+
+客户端配置示例：
+
+```ini
+host=6.kore.host
+listen_host=127.0.0.1
+ports=10999,10998
+protocol=both
+udp_transport=direct
+udp_tunnel_port=11000
+refresh_seconds=60
+udp_idle_seconds=120
+```
+
+服务端配置示例：
+
+```ini
+listen_host=::
+target_host=127.0.0.1
+ports=10999,10998
+protocol=both
+udp_tunnel_port=0
+refresh_seconds=60
+udp_idle_seconds=120
+```
+
+`listen_host=::` 表示服务端监听 IPv6 地址；`udp_tunnel_port=0` 表示服务端暂不开放 TCP 隧道。两个游戏端口和隧道端口不能相同。`udp_idle_seconds` 控制 UDP 来源会话的空闲清理时间。
+
+命令行示例，完整参数见 `--help`：
+
+```sh
+./dst-client example.com
+./dst-client --host example.com --ports 10999,10998 --protocol udp
+./dst-client --udp-transport tcp --udp-tunnel-port 11000
+./dst-server --target-host 127.0.0.1 --udp-tunnel-port 11000
+./dst-client --config /path/to/client.conf
+./dst-client --version
+```
+
+为方便沿用旧启动脚本，仍支持单路映射的 `-l`、`-r`、`-u`、`-t`：
+
+```sh
+./dst-client -l 127.0.0.1:10999 -r '[2001:db8::1]:10999' -u
+./dst-server -l '[::]:10999' -r 127.0.0.1:10999 -u
+./dst-client -l 127.0.0.1:12345 -r 127.0.0.1:54321 -t
+```
+
+`--log-level` 控制运行信息输出，`--sock-buf` 指定请求的 socket 缓冲区大小（KiB）。旧的 `--log-position` 和颜色参数可传入，但当前简明日志格式不输出源码位置或 ANSI 颜色。
+
+### 在 Arch Linux 编译与打包
+
+安装工具链后，在仓库根目录运行：
+
+```sh
+sudo pacman -S --needed gcc aarch64-linux-gnu-gcc mingw-w64-gcc zip file python
+./build.sh release
+# 等价入口：make release
+```
+
+`release` 一次生成 Linux x64、Linux ARM64、Windows x64 三套压缩包，并写入 `dist/SHA256SUMS`。只编译当前机器可运行的版本用 `./build.sh`；单独交叉编译用 `./build.sh linux-arm64` 或 `./build.sh windows-amd64`。交叉编译产物会检查文件格式，但不能在本机直接运行验证。Arch 本机产物可能依赖较新的 glibc；面向更多 Linux 发行版发布时，优先使用 GitHub Actions 的 Ubuntu 构建产物。
+
+macOS Intel 与 Apple Silicon 由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 在对应的 macOS 构建机上编译。推送 `v` 开头的 Git 标签会触发五个平台架构的构建和 Release；手动运行工作流只生成构建产物，不发布 Release。
+
+### 功能与性能测试
+
+```sh
+make test                 # 功能正确性
+make perf                 # 默认性能测试，写入 dist/performance.json
+make verify               # 构建并运行两者
+python3 tests/benchmark.py --duration 5 --workers 8 --payload 512 --json dist/performance.json
+```
+
+功能测试覆盖双端口 UDP/TCP、UDP over TCP、多玩家会话、错误帧、断线重连、配置覆盖及旧命令格式。性能测试比较直接访问回显服务、普通映射和 UDP over TCP 的往返量、延迟分位数与超时数；Linux 上还记录映射进程的 CPU 时间和内存。测试使用本机回环网络，**不代表公网联机性能**；`DST_BIN_DIR=/path/to/binaries` 可指定待测二进制目录。
