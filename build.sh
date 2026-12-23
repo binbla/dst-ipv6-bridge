@@ -92,10 +92,10 @@ case "${1:-native}" in
         build_pair linux-arm64 aarch64-linux-gnu-g++ ""
         build_pair windows-amd64 x86_64-w64-mingw32-g++ ".exe" -static -static-libgcc -static-libstdc++ -lws2_32
         (cd dist && sha256sum "$PROJECT_NAME-linux-amd64.zip" "$PROJECT_NAME-linux-arm64.zip" "$PROJECT_NAME-windows-amd64.zip" > SHA256SUMS)
-        echo "本机交叉编译完成；macOS Intel/Apple Silicon 由 GitHub Actions 的 macOS 构建机生成。"
+        echo "三平台发布包已生成；macOS 可在对应架构的 Mac 上运行 ./build.sh native。"
         ;;
     macos-amd64|macos-arm64)
-        echo "macOS 构建需要对应架构的 macOS 机器；请使用 GitHub Actions 发布工作流。" >&2
+        echo "macOS 构建需要对应架构的 macOS 机器；请在 Mac 上运行 ./build.sh native。" >&2
         exit 1
         ;;
     *) echo "用法: ./build.sh [native|release|linux-amd64|linux-arm64|windows-amd64]" >&2; exit 1 ;;

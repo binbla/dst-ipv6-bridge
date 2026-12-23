@@ -23,12 +23,6 @@ jobs:
           - runner: ubuntu-24.04
             platform: windows-amd64
             command: ./build.sh windows-amd64
-          - runner: macos-15-intel
-            platform: macos-amd64
-            command: ./build.sh native
-          - runner: macos-15
-            platform: macos-arm64
-            command: ./build.sh native
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4

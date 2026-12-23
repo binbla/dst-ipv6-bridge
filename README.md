@@ -15,8 +15,6 @@
 | Windows x64 | 大多数 Intel / AMD Windows 电脑 | `dst-ipv6-bridge-windows-amd64.zip` |
 | Linux x64 | Intel / AMD 服务器、电脑 | `dst-ipv6-bridge-linux-amd64.zip` |
 | Linux ARM64 | ARM64 服务器、开发板 | `dst-ipv6-bridge-linux-arm64.zip` |
-| macOS Intel | Intel Mac | `dst-ipv6-bridge-macos-amd64.zip` |
-| macOS Apple Silicon | M 系列 Mac | `dst-ipv6-bridge-macos-arm64.zip` |
 
 每个包都有 `dst-server` 和 `dst-client` 两个程序；Windows 程序以 `.exe` 结尾。
 
@@ -34,7 +32,7 @@
 c_connect("127.0.0.1")
 ```
 
-Windows 可双击 `.exe`；macOS 可双击 `start-client.command` / `start-server.command`；Linux 可在终端运行同目录的 `start-client.sh` / `start-server.sh`。macOS 首次运行未签名程序时可能需要在系统界面确认。关闭程序窗口即可停止映射。
+Windows 可双击 `.exe`；Linux 可在终端运行同目录的 `start-client.sh` / `start-server.sh`。关闭程序窗口即可停止映射。
 
 ### 如果 UDP 联机质量差
 
@@ -139,7 +137,7 @@ sudo pacman -S --needed gcc aarch64-linux-gnu-gcc mingw-w64-gcc zip file python
 
 `release` 一次生成 Linux x64、Linux ARM64、Windows x64 三套压缩包，并写入 `dist/SHA256SUMS`。只编译当前机器可运行的版本用 `./build.sh`；单独交叉编译用 `./build.sh linux-arm64` 或 `./build.sh windows-amd64`。交叉编译产物会检查文件格式，但不能在本机直接运行验证。Arch 本机产物可能依赖较新的 glibc；面向更多 Linux 发行版发布时，优先使用 GitHub Actions 的 Ubuntu 构建产物。
 
-macOS Intel 与 Apple Silicon 由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 在对应的 macOS 构建机上编译。推送 `v` 开头的 Git 标签会触发五个平台架构的构建和 Release；手动运行工作流只生成构建产物，不发布 Release。
+推送 `v` 开头的 Git 标签会通过 [`.github/workflows/release.yml`](.github/workflows/release.yml) 构建上述三个平台架构并发布 Release；手动运行工作流只生成构建产物。macOS 用户可下载源码，在本机运行 `./build.sh native` 编译。
 
 ### 功能与性能测试
 
