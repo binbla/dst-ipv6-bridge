@@ -18,6 +18,18 @@
 
 每个包都有 `dst-server` 和 `dst-client` 两个程序；Windows 程序以 `.exe` 结尾。
 
+### 开服前检查 IPv6
+
+服务端所在机器需要有**可从公网访问的 IPv6 地址**，也需要能**主动访问 IPv6 公网**。两项能力要分别检查：能访问外部网站，不代表外部玩家能连进来。服务器系统防火墙、路由器 IPv6 防火墙，以及云服务器的安全组（如有）都要放行实际使用的端口。默认双端口转发需放行 IPv6 **UDP 和 TCP 10999、10998**；启用 UDP over TCP 时，还需放行 IPv6 **TCP 11000**（或配置的 `udp_tunnel_port`）。如果修改了 `ports` 或 `protocol`，以实际配置为准。
+
+快速检查：
+
+1. **看本机地址。** Linux 运行 `ip -6 addr show scope global`；Windows 运行 `ipconfig`。确认网卡上有可路由的公网 IPv6 地址（通常以 `2` 或 `3` 开头）；`fe80:` 链路本地地址和 `fc`/`fd` 开头的私有地址不满足这一条件。
+2. **测主动访问。** 在服务端运行 `curl -6 --noproxy '*' --max-time 10 https://api6.ipify.org`；Windows PowerShell 使用 `curl.exe -6 --noproxy "*" --max-time 10 https://api6.ipify.org`。能显示 IPv6 地址说明这次 HTTPS 请求经 IPv6 到达了外网；失败时检查 IPv6 默认路由、DNS 和运营商连接。
+3. **测公网入站。** 启动 `dst-server` 后，用另一条具有 IPv6 的网络（例如朋友家宽）访问服主的域名或 IPv6。Linux 可用 `nc -6 -vz 6.kore.host 10999` 测试 **TCP**；Windows PowerShell 可用 `Test-NetConnection -ComputerName '2001:db8::1' -Port 10999`，把示例 IPv6 换成服主的公网地址。对另一个端口重复检查。UDP 没有可靠的通用“端口已开放”探测结果，需让玩家运行 `dst-client` 实际连接游戏验证；TCP 隧道启用时，还可用上述 TCP 命令检查 `11000`。
+
+`dst-server` 显示的公网 IPv6 仅供参考；本机有地址、能主动联网、程序显示“已监听”，都不能单独证明公网入站可达。
+
 ### 2. 服主启动服务端
 
 先启动饥荒联机版服务器，然后运行 `dst-server`。它默认接收 IPv6 上的 `10999`、`10998` 端口，并把流量转给服务器本机 `127.0.0.1` 的相同端口。窗口保持打开，就是映射正在运行。程序会尝试显示检测到的公网 IPv6；检测失败不会阻止映射启动。
